@@ -15,21 +15,17 @@
     <arg name="map_size_z_" value="$(arg map_size_z)"/>
     <arg name="odometry_topic" value="$(arg odom_topic)"/>
 
-    <!-- camera pose: transform of camera frame in the world frame -->
     <!-- depth topic: depth image, 640x480 by default -->
-    <!-- don't set cloud_topic if you already set these ones! -->
-    <arg name="camera_pose_topic" value="/pcl_render_node/camera_pose"/>
-    <arg name="depth_topic" value="/pcl_render_node/depth"/>
-
-    <!-- topic of point cloud measurement, such as from LIDAR  -->
-    <!-- don't set camera pose and depth, if you already set this one! -->
-    <arg name="cloud_topic" value="/pcl_render_node/cloud"/>
+    <!-- D405 深度图分辨率为 640×480，深度单位为毫米 -->
+    <arg name="depth_topic" value="/camera/depth/image_rect_raw"/>
 
     <!-- intrinsic params of the depth camera -->
-    <arg name="cx" value="321.04638671875"/>
-    <arg name="cy" value="243.44969177246094"/>
-    <arg name="fx" value="387.229248046875"/>
-    <arg name="fy" value="387.229248046875"/>
+    <!-- 相机内参单位为像素 -->
+    <!-- 当前里程计仍来自仿真器 -->
+    <arg name="cx" value="321.2093811035156"/>
+    <arg name="cy" value="238.69744873046875"/>
+    <arg name="fx" value="391.0322570800781"/>
+    <arg name="fy" value="391.0322570800781"/>
 
     <!-- maximum velocity and acceleration the drone will reach -->
     <arg name="max_vel" value="2.0" />
@@ -38,6 +34,7 @@
     <!--always set to 1.5 times grater than sensing horizen-->
     <arg name="planning_horizon" value="7.5" /> 
 
+    <!-- flight_type=2：使用下方预置航点；FSM 收到里程计消息后尝试据此生成全局参考轨迹 -->
     <!-- 1: use 2D Nav Goal to select goal  -->
     <!-- 2: use global waypoints below  -->
     <arg name="flight_type" value="2" />
@@ -84,17 +81,10 @@
   </node>
 
   <!-- use simulator -->
-  <include file="$(find ego_planner)/launch/simulator.xml">
-    <arg name="map_size_x_" value="$(arg map_size_x)"/>
-    <arg name="map_size_y_" value="$(arg map_size_y)"/>
-    <arg name="map_size_z_" value="$(arg map_size_z)"/>
-    <arg name="c_num" value="200"/>
-    <arg name="p_num" value="200"/>
-    <arg name="min_dist" value="1.2"/>
+  <!-- simulator.xml 仅保留动力学仿真与里程计输出，环境下深度数据由外部 D405 ROS 驱动提供 -->
+  <include file="$(find ego_planner)/launch/simulator.xml"/>
 
-    <arg name="odometry_topic" value="$(arg odom_topic)" />
-  </include>
-
+  <!-- RViz 可视化由 rviz.launch 启动：加载规划结果、地图与机器人模型等显示配置 -->
   <include file="$(find ego_planner)/launch/rviz.launch"/>
 
 </launch>

@@ -4,9 +4,7 @@
   <arg name="map_size_z_"/>
 
   <arg name="odometry_topic"/>
-  <arg name="camera_pose_topic"/>
   <arg name="depth_topic"/>
-  <arg name="cloud_topic"/>
 
   <arg name="cx"/>
   <arg name="cy"/>
@@ -38,10 +36,10 @@
 
   <!-- main node -->
   <node pkg="ego_planner" name="ego_planner_node" type="ego_planner_node" output="screen">
+    <!-- 当前 pose_type=2，使用 D405 深度图与里程计进行同步建图 -->
+    <!-- /odom_world 和 /grid_map/odom 共用当前里程计输入 -->
     <remap from="/odom_world" to="$(arg odometry_topic)"/>
     <remap from="/grid_map/odom" to="$(arg odometry_topic)"/>
-    <remap from="/grid_map/cloud" to="$(arg cloud_topic)"/>
-    <remap from = "/grid_map/pose"   to = "$(arg camera_pose_topic)"/> 
     <remap from = "/grid_map/depth" to = "$(arg depth_topic)"/>
 
     <!-- planning fsm -->
@@ -69,6 +67,7 @@
     <param name="fsm/waypoint4_y" value="$(arg point4_y)" type="double"/>
     <param name="fsm/waypoint4_z" value="$(arg point4_z)" type="double"/>
 
+    <!-- 网格分辨率，单位：米（每个体素格子的边长） -->
     <param name="grid_map/resolution"      value="0.1" /> 
     <param name="grid_map/map_size_x"   value="$(arg map_size_x_)" /> 
     <param name="grid_map/map_size_y"   value="$(arg map_size_y_)" /> 
@@ -76,6 +75,7 @@
     <param name="grid_map/local_update_range_x"  value="5.5" /> 
     <param name="grid_map/local_update_range_y"  value="5.5" /> 
     <param name="grid_map/local_update_range_z"  value="4.5" /> 
+    <!-- 障碍膨胀距离，单位：米（按该距离向外扩张障碍，为机体半径预留安全裕量） -->
     <param name="grid_map/obstacles_inflation"     value="0.099" /> 
     <param name="grid_map/local_map_margin" value="30"/>
     <param name="grid_map/ground_height"        value="-0.01"/>
@@ -105,9 +105,11 @@
     <param name="grid_map/visualization_truncate_height"   value="2.4"/>
     <param name="grid_map/show_occ_time"  value="false"/>
     <param name="grid_map/pose_type"     value="2"/>  
+    <!-- 地图输出所使用的坐标系标签，用于发布占据栅格与可视化 -->
     <param name="grid_map/frame_id"      value="world"/>
 
   <!-- planner manager -->
+    <!-- manager/max_vel 为最大速度，单位：米/秒；manager/max_acc 为最大加速度，单位：米/秒² -->
     <param name="manager/max_vel" value="$(arg max_vel)" type="double"/>
     <param name="manager/max_acc" value="$(arg max_acc)" type="double"/>
     <param name="manager/max_jerk" value="4" type="double"/>
