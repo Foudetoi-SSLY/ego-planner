@@ -62,6 +62,7 @@ struct MappingParameters {
   double depth_filter_maxdist_, depth_filter_mindist_, depth_filter_tolerance_;
   int depth_filter_margin_;
   bool use_depth_filter_;
+  bool skip_zero_depth_;
   double k_depth_scaling_factor_;
   int skip_pixel_;
 
@@ -77,6 +78,7 @@ struct MappingParameters {
   /* visualization and computation time display */
   double visualization_truncate_height_, virtual_ceil_height_, ground_height_;
   bool show_occ_time_;
+  bool show_depth_sync_;
 
   /* active mapping */
   double unknown_flag_;

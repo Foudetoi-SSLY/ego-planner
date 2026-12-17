@@ -24,12 +24,28 @@ void GridMap::initMap(ros::NodeHandle &nh)
   node_.param("grid_map/cy", mp_.cy_, -1.0);
 
   node_.param("grid_map/use_depth_filter", mp_.use_depth_filter_, true);
+  node_.param("grid_map/skip_zero_depth", mp_.skip_zero_depth_, true);
   node_.param("grid_map/depth_filter_tolerance", mp_.depth_filter_tolerance_, -1.0);
   node_.param("grid_map/depth_filter_maxdist", mp_.depth_filter_maxdist_, -1.0);
   node_.param("grid_map/depth_filter_mindist", mp_.depth_filter_mindist_, -1.0);
   node_.param("grid_map/depth_filter_margin", mp_.depth_filter_margin_, -1);
   node_.param("grid_map/k_depth_scaling_factor", mp_.k_depth_scaling_factor_, -1.0);
   node_.param("grid_map/skip_pixel", mp_.skip_pixel_, -1);
+
+  if (mp_.skip_pixel_ < 1)
+  {
+    ROS_WARN("[GridMap] Invalid skip_pixel (%d), fallback to 1.", mp_.skip_pixel_);
+    mp_.skip_pixel_ = 1;
+  }
+  if (mp_.depth_filter_margin_ < 0)
+  {
+    mp_.depth_filter_margin_ = 0;
+  }
+  if (mp_.k_depth_scaling_factor_ <= 0.0)
+  {
+    ROS_WARN("[GridMap] Invalid k_depth_scaling_factor (%.3f), fallback to 1000.0.", mp_.k_depth_scaling_factor_);
+    mp_.k_depth_scaling_factor_ = 1000.0;
+  }
 
   node_.param("grid_map/p_hit", mp_.p_hit_, 0.70);
   node_.param("grid_map/p_miss", mp_.p_miss_, 0.35);
@@ -43,6 +59,7 @@ void GridMap::initMap(ros::NodeHandle &nh)
   node_.param("grid_map/virtual_ceil_height", mp_.virtual_ceil_height_, -0.1);
 
   node_.param("grid_map/show_occ_time", mp_.show_occ_time_, false);
+  node_.param("grid_map/show_depth_sync", mp_.show_depth_sync_, false);
   node_.param("grid_map/pose_type", mp_.pose_type_, 1);
 
   node_.param("grid_map/frame_id", mp_.frame_id_, string("world"));
@@ -92,6 +109,23 @@ void GridMap::initMap(ros::NodeHandle &nh)
       -1.0, 0.0, 0.0, 0.0,
       0.0, -1.0, 0.0, -0.02,
       0.0, 0.0, 0.0, 1.0;
+
+  std::vector<double> cam2body_param;
+  if (node_.getParam("grid_map/cam2body", cam2body_param))
+  {
+    if (cam2body_param.size() == 16)
+    {
+      for (int r = 0; r < 4; ++r)
+        for (int c = 0; c < 4; ++c)
+          md_.cam2body_(r, c) = cam2body_param[r * 4 + c];
+      ROS_INFO_STREAM("[GridMap] Loaded grid_map/cam2body extrinsics:\n" << md_.cam2body_);
+    }
+    else
+    {
+      ROS_WARN("[GridMap] grid_map/cam2body expects 16 row-major doubles (got %zu); using default extrinsics.",
+               cam2body_param.size());
+    }
+  }
 
   /* init callback */
 
@@ -183,6 +217,8 @@ int GridMap::setCacheOccupancy(Eigen::Vector3d pos, int occ)
 
   Eigen::Vector3i id;
   posToIndex(pos, id);
+  if (!isInMap(id))
+    return INVALID_IDX;
   int idx_ctns = toAddress(id);
 
   md_.count_hit_and_miss_[idx_ctns] += 1;
@@ -203,10 +239,23 @@ void GridMap::projectDepthImage()
   // md_.proj_points_.clear();
   md_.proj_points_cnt = 0;
 
-  uint16_t *row_ptr;
+  if (md_.depth_image_.empty() || md_.depth_image_.type() != CV_16UC1)
+    return;
+
   // int cols = current_img_.cols, rows = current_img_.rows;
-  int cols = md_.depth_image_.cols;
-  int rows = md_.depth_image_.rows;
+  const int cols = md_.depth_image_.cols;
+  const int rows = md_.depth_image_.rows;
+  const int skip = std::max(1, mp_.skip_pixel_);
+  const int margin = std::max(0, mp_.depth_filter_margin_);
+
+  const size_t required_size = mp_.use_depth_filter_
+                                   ? static_cast<size_t>((rows + skip - 1) / skip) *
+                                         static_cast<size_t>((cols + skip - 1) / skip)
+                                   : static_cast<size_t>(rows) * static_cast<size_t>(cols);
+  if (md_.proj_points_.size() < required_size)
+  {
+    md_.proj_points_.resize(required_size);
+  }
 
   double depth;
 
@@ -219,13 +268,16 @@ void GridMap::projectDepthImage()
   {
     for (int v = 0; v < rows; v++)
     {
-      row_ptr = md_.depth_image_.ptr<uint16_t>(v);
+      const uint16_t *row_ptr = md_.depth_image_.ptr<uint16_t>(v);
 
       for (int u = 0; u < cols; u++)
       {
+        const uint16_t raw_depth = row_ptr[u];
+        if (raw_depth == 0 && mp_.skip_zero_depth_)
+          continue;
 
         Eigen::Vector3d proj_pt;
-        depth = (*row_ptr++) / mp_.k_depth_scaling_factor_;
+        depth = static_cast<double>(raw_depth) / mp_.k_depth_scaling_factor_;
         proj_pt(0) = (u - mp_.cx_) * depth / mp_.fx_;
         proj_pt(1) = (v - mp_.cy_) * depth / mp_.fy_;
         proj_pt(2) = depth;
@@ -252,23 +304,25 @@ void GridMap::projectDepthImage()
       last_camera_r_inv = md_.last_camera_q_.inverse();
       const double inv_factor = 1.0 / mp_.k_depth_scaling_factor_;
 
-      for (int v = mp_.depth_filter_margin_; v < rows - mp_.depth_filter_margin_; v += mp_.skip_pixel_)
+      for (int v = margin; v < rows - margin; v += skip)
       {
-        row_ptr = md_.depth_image_.ptr<uint16_t>(v) + mp_.depth_filter_margin_;
+        const uint16_t *row_ptr = md_.depth_image_.ptr<uint16_t>(v);
 
-        for (int u = mp_.depth_filter_margin_; u < cols - mp_.depth_filter_margin_;
-             u += mp_.skip_pixel_)
+        for (int u = margin; u < cols - margin; u += skip)
         {
-
-          depth = (*row_ptr) * inv_factor;
-          row_ptr = row_ptr + mp_.skip_pixel_;
+          const uint16_t raw_depth = row_ptr[u];
+          depth = static_cast<double>(raw_depth) * inv_factor;
 
           // filter depth
           // depth += rand_noise_(eng_);
           // if (depth > 0.01) depth += rand_noise2_(eng_);
 
-          if (*row_ptr == 0)
+          if (raw_depth == 0)
           {
+            if (mp_.skip_zero_depth_)
+            {
+              continue;
+            }
             depth = mp_.max_ray_length_ + 0.1;
           }
           else if (depth < mp_.depth_filter_mindist_)
@@ -635,11 +689,14 @@ void GridMap::clearAndInflateLocalMap()
   if (mp_.virtual_ceil_height_ > -0.5)
   {
     int ceil_id = floor((mp_.virtual_ceil_height_ - mp_.map_origin_(2)) * mp_.resolution_inv_);
-    for (int x = md_.local_bound_min_(0); x <= md_.local_bound_max_(0); ++x)
-      for (int y = md_.local_bound_min_(1); y <= md_.local_bound_max_(1); ++y)
-      {
-        md_.occupancy_buffer_inflate_[toAddress(x, y, ceil_id)] = 1;
-      }
+    if (ceil_id >= 0 && ceil_id < mp_.map_voxel_num_(2))
+    {
+      for (int x = md_.local_bound_min_(0); x <= md_.local_bound_max_(0); ++x)
+        for (int y = md_.local_bound_min_(1); y <= md_.local_bound_max_(1); ++y)
+        {
+          md_.occupancy_buffer_inflate_[toAddress(x, y, ceil_id)] = 1;
+        }
+    }
   }
 }
 
@@ -983,18 +1040,22 @@ void GridMap::depthOdomCallback(const sensor_msgs::ImageConstPtr &img,
                                 const nav_msgs::OdometryConstPtr &odom)
 {
   /* get pose */
-  Eigen::Quaterniond body_q = Eigen::Quaterniond(odom->pose.pose.orientation.w,
-                                                 odom->pose.pose.orientation.x,
-                                                 odom->pose.pose.orientation.y,
-                                                 odom->pose.pose.orientation.z);    
-  Eigen::Matrix3d body_r_m = body_q.toRotationMatrix();   
-  Eigen::Matrix4d body2world;
+  Eigen::Quaterniond body_q(odom->pose.pose.orientation.w,
+                            odom->pose.pose.orientation.x,
+                            odom->pose.pose.orientation.y,
+                            odom->pose.pose.orientation.z);
+  if (body_q.norm() > 1e-6)
+    body_q.normalize();
+  else
+    body_q = Eigen::Quaterniond::Identity();
+
+  Eigen::Matrix3d body_r_m = body_q.toRotationMatrix();
+  Eigen::Matrix4d body2world = Eigen::Matrix4d::Identity();
   body2world.block<3, 3>(0, 0) = body_r_m;
   body2world(0, 3) = odom->pose.pose.position.x;
   body2world(1, 3) = odom->pose.pose.position.y;
   body2world(2, 3) = odom->pose.pose.position.z;
-  body2world(3, 3) = 1.0;
-  
+
   Eigen::Matrix4d cam_T = body2world * md_.cam2body_;
   md_.camera_pos_(0) = cam_T(0, 3);
   md_.camera_pos_(1) = cam_T(1, 3);
@@ -1003,14 +1064,64 @@ void GridMap::depthOdomCallback(const sensor_msgs::ImageConstPtr &img,
 
   /* get depth image */
   cv_bridge::CvImagePtr cv_ptr;
-  cv_ptr = cv_bridge::toCvCopy(img, img->encoding);
+  try
+  {
+    cv_ptr = cv_bridge::toCvCopy(img, img->encoding);
+  }
+  catch (const cv_bridge::Exception &e)
+  {
+    ROS_ERROR_THROTTLE(2.0, "[GridMap] cv_bridge exception in depthOdomCallback: %s", e.what());
+    md_.occ_need_update_ = false;
+    return;
+  }
+
   if (img->encoding == sensor_msgs::image_encodings::TYPE_32FC1)
   {
     (cv_ptr->image).convertTo(cv_ptr->image, CV_16UC1, mp_.k_depth_scaling_factor_);
   }
+  else if (img->encoding != sensor_msgs::image_encodings::TYPE_16UC1)
+  {
+    ROS_ERROR_THROTTLE(2.0, "[GridMap] Unsupported depth image encoding '%s' (expected 16UC1 or 32FC1).",
+                       img->encoding.c_str());
+    md_.occ_need_update_ = false;
+    return;
+  }
   cv_ptr->image.copyTo(md_.depth_image_);
 
-  md_.occ_need_update_ = true;
+  if (mp_.show_depth_sync_)
+  {
+    const double dt_ms = (img->header.stamp - odom->header.stamp).toSec() * 1000.0;
+    double center_depth_m = 0.0;
+    if (!md_.depth_image_.empty() && mp_.k_depth_scaling_factor_ > 0.0)
+    {
+      const uint16_t center_raw =
+          md_.depth_image_.at<uint16_t>(md_.depth_image_.rows / 2, md_.depth_image_.cols / 2);
+      center_depth_m = static_cast<double>(center_raw) / mp_.k_depth_scaling_factor_;
+    }
+    ROS_INFO_THROTTLE(
+        2.0,
+        "[GridMap] Synced depth (%dx%d, %s) + odom: dt=%.1f ms, cam_pos=(%.2f, %.2f, %.2f), center=%.3f m",
+        md_.depth_image_.cols, md_.depth_image_.rows, img->encoding.c_str(), dt_ms,
+        md_.camera_pos_(0), md_.camera_pos_(1), md_.camera_pos_(2), center_depth_m);
+  }
+
+  if (isInMap(md_.camera_pos_))
+  {
+    md_.has_odom_ = true;
+    md_.update_num_ += 1;
+    md_.occ_need_update_ = true;
+  }
+  else
+  {
+    md_.occ_need_update_ = false;
+    ROS_WARN_THROTTLE(
+        2.0,
+        "[GridMap] Camera position (%.3f, %.3f, %.3f) is outside map bounds [%.2f..%.2f, %.2f..%.2f, %.2f..%.2f]; skipping occupancy update.",
+        md_.camera_pos_(0), md_.camera_pos_(1), md_.camera_pos_(2),
+        mp_.map_min_boundary_(0), mp_.map_max_boundary_(0),
+        mp_.map_min_boundary_(1), mp_.map_max_boundary_(1),
+        mp_.map_min_boundary_(2), mp_.map_max_boundary_(2));
+  }
 }
 
 // GridMap
