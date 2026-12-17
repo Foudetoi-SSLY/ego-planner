@@ -1,0 +1,47 @@
+<launch>
+  <!--
+    Intel RealSense D405 ROS1 启动文件（仅启用深度流，面向 EGO-Planner Step 1 半实物联调）
+    驱动要求：从源码编译官方 IntelRealSense/realsense-ros 的 ros1-legacy 分支
+    （含 PR #2915 D405 PID 0x0B5B 支持，且 BaseRealSenseNode::fix_depth_scale 会将
+    D405 原生 0.1mm 深度归一化为 ROS REP-118 标准 1mm 16UC1 输出）。
+    详细安装与核验步骤见仓库 docs/REAL_HARDWARE_MIGRATION.md。
+  -->
+  <arg name="camera"        default="camera"/>
+  <arg name="serial_no"     default=""/>
+  <arg name="depth_width"   default="640"/>
+  <arg name="depth_height"  default="480"/>
+  <arg name="depth_fps"     default="30"/>
+  <!-- spatial,temporal 可平滑近距双目噪点；如需原始未滤波深度可传 filters:="" -->
+  <arg name="filters"       default="spatial,temporal"/>
+  <!-- 超过 1.2m 的远距双目噪声直接在驱动端裁剪；传 -1 可关闭裁剪 -->
+  <arg name="clip_distance" default="1.2"/>
+  <arg name="initial_reset" default="false"/>
+  <arg name="publish_tf"    default="true"/>
+
+  <include file="$(find realsense2_camera)/launch/rs_camera.launch">
+    <arg name="camera"            value="$(arg camera)"/>
+    <arg name="serial_no"         value="$(arg serial_no)"/>
+    <arg name="enable_depth"      value="true"/>
+    <arg name="depth_width"       value="$(arg depth_width)"/>
+    <arg name="depth_height"      value="$(arg depth_height)"/>
+    <arg name="depth_fps"         value="$(arg depth_fps)"/>
+
+    <!-- 仅需深度流：关闭 RGB / 红外 / 点云 / IMU 以节省 USB 带宽与 CPU -->
+    <arg name="enable_color"      value="false"/>
+    <arg name="enable_infra"      value="false"/>
+    <arg name="enable_infra1"     value="false"/>
+    <arg name="enable_infra2"     value="false"/>
+    <arg name="enable_fisheye"    value="false"/>
+    <arg name="enable_gyro"       value="false"/>
+    <arg name="enable_accel"      value="false"/>
+    <arg name="enable_pointcloud" value="false"/>
+    <arg name="align_depth"       value="false"/>
+    <arg name="enable_sync"       value="false"/>
+
+    <arg name="filters"           value="$(arg filters)"/>
+    <arg name="clip_distance"     value="$(arg clip_distance)"/>
+    <arg name="initial_reset"     value="$(arg initial_reset)"/>
+    <arg name="publish_tf"        value="$(arg publish_tf)"/>
+    <arg name="tf_publish_rate"   value="0"/>
+  </include>
+</launch>

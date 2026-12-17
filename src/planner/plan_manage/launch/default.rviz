@@ -6,7 +6,6 @@ Panels:
       Expanded:
         - /Planning1
         - /Mapping1
-        - /Mapping1/simulation_map1/Autocompute Value Bounds1
       Splitter Ratio: 0.5
     Tree Height: 170
   - Class: rviz/Selection
@@ -28,7 +27,7 @@ Panels:
     Experimental: false
     Name: Time
     SyncMode: 0
-    SyncSource: simulation_map
+    SyncSource: ""
 Toolbars:
   toolButtonStyle: 2
 Visualization Manager:
@@ -203,7 +202,7 @@ Visualization Manager:
       Enabled: true
       Name: Simulation
     - Class: rviz/Image
-      Enabled: false
+      Enabled: true
       Image Topic: /camera/depth/image_rect_raw
       Max Value: 1
       Median window: 5
@@ -213,7 +212,7 @@ Visualization Manager:
       Queue Size: 2
       Transport Hint: raw
       Unreliable: false
-      Value: false
+      Value: true
   Enabled: true
   Global Options:
     Background Color: 255; 253; 224

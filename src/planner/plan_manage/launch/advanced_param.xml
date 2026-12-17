@@ -34,6 +34,29 @@
 
   <arg name="flight_type"/>
 
+  <!-- 可选地图与规划调优参数（保留默认值以兼容原有 run_in_sim / simple_run） -->
+  <arg name="grid_resolution" default="0.1"/>
+  <arg name="local_update_range_x" default="5.5"/>
+  <arg name="local_update_range_y" default="5.5"/>
+  <arg name="local_update_range_z" default="4.5"/>
+  <arg name="obstacles_inflation" default="0.099"/>
+  <arg name="local_map_margin" default="30"/>
+  <arg name="ground_height" default="-0.2"/>
+  <arg name="depth_filter_maxdist" default="5.0"/>
+  <arg name="depth_filter_mindist" default="0.2"/>
+  <arg name="depth_filter_margin" default="1"/>
+  <arg name="k_depth_scaling_factor" default="1000.0"/>
+  <arg name="skip_pixel" default="2"/>
+  <arg name="skip_zero_depth" default="true"/>
+  <arg name="min_ray_length" default="0.1"/>
+  <arg name="max_ray_length" default="4.5"/>
+  <arg name="virtual_ceil_height" default="2.5"/>
+  <arg name="visualization_truncate_height" default="2.4"/>
+  <arg name="show_depth_sync" default="false"/>
+  <arg name="cam2body" default="[0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, -0.02, 0.0, 0.0, 0.0, 1.0]"/>
+  <arg name="control_points_distance" default="0.4"/>
+  <arg name="dist0" default="0.5"/>
+
   <!-- main node -->
   <node pkg="ego_planner" name="ego_planner_node" type="ego_planner_node" output="screen">
     <!-- 当前 pose_type=2，使用 D405 深度图与里程计进行同步建图 -->
@@ -68,17 +91,19 @@
     <param name="fsm/waypoint4_z" value="$(arg point4_z)" type="double"/>
 
     <!-- 网格分辨率，单位：米（每个体素格子的边长） -->
-    <param name="grid_map/resolution"      value="0.1" /> 
+    <param name="grid_map/resolution"      value="$(arg grid_resolution)" /> 
     <param name="grid_map/map_size_x"   value="$(arg map_size_x_)" /> 
     <param name="grid_map/map_size_y"   value="$(arg map_size_y_)" /> 
     <param name="grid_map/map_size_z"   value="$(arg map_size_z_)" /> 
-    <param name="grid_map/local_update_range_x"  value="5.5" /> 
-    <param name="grid_map/local_update_range_y"  value="5.5" /> 
-    <param name="grid_map/local_update_range_z"  value="4.5" /> 
+    <param name="grid_map/local_update_range_x"  value="$(arg local_update_range_x)" /> 
+    <param name="grid_map/local_update_range_y"  value="$(arg local_update_range_y)" /> 
+    <param name="grid_map/local_update_range_z"  value="$(arg local_update_range_z)" /> 
     <!-- 障碍膨胀距离，单位：米（按该距离向外扩张障碍，为机体半径预留安全裕量） -->
-    <param name="grid_map/obstacles_inflation"     value="0.099" /> 
-    <param name="grid_map/local_map_margin" value="30"/>
-    <param name="grid_map/ground_height"        value="-0.01"/>
+    <param name="grid_map/obstacles_inflation"     value="$(arg obstacles_inflation)" /> 
+    <param name="grid_map/local_map_margin" value="$(arg local_map_margin)"/>
+    <param name="grid_map/ground_height"        value="$(arg ground_height)"/>
+    <!-- 相机光学系到机体 FLU 系的外参变换矩阵 T_body_cam（行主序 4x4） -->
+    <rosparam param="grid_map/cam2body" subst_value="true">$(arg cam2body)</rosparam>
     <!-- camera parameter -->
     <param name="grid_map/cx" value="$(arg cx)"/>
     <param name="grid_map/cy" value="$(arg cy)"/>
@@ -86,24 +111,27 @@
     <param name="grid_map/fy" value="$(arg fy)"/>
     <!-- depth filter -->
     <param name="grid_map/use_depth_filter" value="true"/>
+    <!-- 真机深度图 0 值代表无效空洞：true 跳过不清障；仅仿真天空 0 值需设 false -->
+    <param name="grid_map/skip_zero_depth" value="$(arg skip_zero_depth)"/>
     <param name="grid_map/depth_filter_tolerance" value="0.15"/>
-    <param name="grid_map/depth_filter_maxdist"   value="5.0"/>
-    <param name="grid_map/depth_filter_mindist"   value="0.2"/>
-    <param name="grid_map/depth_filter_margin"    value="1"/>
-    <param name="grid_map/k_depth_scaling_factor" value="1000.0"/>
-    <param name="grid_map/skip_pixel" value="2"/>
+    <param name="grid_map/depth_filter_maxdist"   value="$(arg depth_filter_maxdist)"/>
+    <param name="grid_map/depth_filter_mindist"   value="$(arg depth_filter_mindist)"/>
+    <param name="grid_map/depth_filter_margin"    value="$(arg depth_filter_margin)"/>
+    <param name="grid_map/k_depth_scaling_factor" value="$(arg k_depth_scaling_factor)"/>
+    <param name="grid_map/skip_pixel" value="$(arg skip_pixel)"/>
     <!-- local fusion -->
     <param name="grid_map/p_hit"  value="0.65"/>
     <param name="grid_map/p_miss" value="0.35"/>
     <param name="grid_map/p_min"  value="0.12"/>
     <param name="grid_map/p_max"  value="0.90"/>
     <param name="grid_map/p_occ"  value="0.80"/>
-    <param name="grid_map/min_ray_length" value="0.1"/>
-    <param name="grid_map/max_ray_length" value="4.5"/>
+    <param name="grid_map/min_ray_length" value="$(arg min_ray_length)"/>
+    <param name="grid_map/max_ray_length" value="$(arg max_ray_length)"/>
 
-    <param name="grid_map/virtual_ceil_height"   value="2.5"/>
-    <param name="grid_map/visualization_truncate_height"   value="2.4"/>
+    <param name="grid_map/virtual_ceil_height"   value="$(arg virtual_ceil_height)"/>
+    <param name="grid_map/visualization_truncate_height"   value="$(arg visualization_truncate_height)"/>
     <param name="grid_map/show_occ_time"  value="false"/>
+    <param name="grid_map/show_depth_sync" value="$(arg show_depth_sync)"/>
     <param name="grid_map/pose_type"     value="2"/>  
     <!-- 地图输出所使用的坐标系标签，用于发布占据栅格与可视化 -->
     <param name="grid_map/frame_id"      value="world"/>
@@ -113,7 +141,7 @@
     <param name="manager/max_vel" value="$(arg max_vel)" type="double"/>
     <param name="manager/max_acc" value="$(arg max_acc)" type="double"/>
     <param name="manager/max_jerk" value="4" type="double"/>
-    <param name="manager/control_points_distance" value="0.4" type="double"/>
+    <param name="manager/control_points_distance" value="$(arg control_points_distance)" type="double"/>
     <param name="manager/feasibility_tolerance" value="0.05" type="double"/>
     <param name="manager/planning_horizon" value="$(arg planning_horizon)" type="double"/>
 
@@ -122,7 +150,7 @@
     <param name="optimization/lambda_collision" value="0.5" type="double"/>
     <param name="optimization/lambda_feasibility" value="0.1" type="double"/>
     <param name="optimization/lambda_fitness" value="1.0" type="double"/>
-    <param name="optimization/dist0" value="0.5" type="double"/>
+    <param name="optimization/dist0" value="$(arg dist0)" type="double"/>
     <param name="optimization/max_vel" value="$(arg max_vel)" type="double"/>
     <param name="optimization/max_acc" value="$(arg max_acc)" type="double"/>
 

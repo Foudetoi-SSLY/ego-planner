@@ -1,9 +1,9 @@
 <launch>
   <!-- 当前仅保留动力学、仿真控制及里程计可视化，环境深度数据由外部 D405 ROS 驱动提供 -->
-  <arg name="init_x" value="-18.0"/>
-  <arg name="init_y" value="0.0"/>
-  <arg name="init_z" value="0.0"/> 
-  <arg name="obj_num" value="1" />
+  <arg name="init_x" default="-18.0"/>
+  <arg name="init_y" default="0.0"/>
+  <arg name="init_z" default="0.0"/>
+  <arg name="obj_num" default="1" />
 
   <!-- 四旋翼动力学仿真节点：积分机体动力学，并在 ~odom 上发布模拟里程计 -->
   <node pkg="so3_quadrotor_simulator" type="quadrotor_simulator_so3" name="quadrotor_simulator_so3" output="screen">
