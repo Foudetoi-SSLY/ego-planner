@@ -8,26 +8,6 @@ Panels:
         - /Mapping1
       Splitter Ratio: 0.5
     Tree Height: 170
-  - Class: rviz/Selection
-    Name: Selection
-  - Class: rviz/Tool Properties
-    Expanded:
-      - /2D Pose Estimate1
-      - /2D Nav Goal1
-      - /Publish Point1
-    Name: Tool Properties
-    Splitter Ratio: 0.588679016
-  - Class: rviz/Views
-    Expanded:
-      - /Current View1
-      - /ThirdPersonFollower1
-    Name: Views
-    Splitter Ratio: 0.5
-  - Class: rviz/Time
-    Experimental: false
-    Name: Time
-    SyncMode: 0
-    SyncSource: ""
 Toolbars:
   toolButtonStyle: 2
 Visualization Manager:
@@ -130,16 +110,16 @@ Visualization Manager:
         - Alpha: 1
           Autocompute Intensity Bounds: true
           Autocompute Value Bounds:
-            Max Value: 2.33999991
-            Min Value: 0.0399999991
-            Value: true
+            Max Value: 2.4
+            Min Value: 0.0
+            Value: false
           Axis: Z
           Channel Name: intensity
           Class: rviz/PointCloud2
           Color: 255; 255; 255
           Color Transformer: AxisColor
           Decay Time: 0
-          Enabled: true
+          Enabled: false
           Invert Rainbow: false
           Max Color: 255; 255; 255
           Max Intensity: 4096
@@ -147,8 +127,8 @@ Visualization Manager:
           Min Intensity: 0
           Name: map inflate
           Position Transformer: XYZ
-          Queue Size: 10
-          Selectable: true
+          Queue Size: 5
+          Selectable: false
           Size (Pixels): 3
           Size (m): 0.05
           Style: Flat Squares
@@ -156,12 +136,12 @@ Visualization Manager:
           Unreliable: false
           Use Fixed Frame: true
           Use rainbow: true
-          Value: true
+          Value: false
         - Alpha: 1
           Autocompute Intensity Bounds: true
           Autocompute Value Bounds:
-            Max Value: 2.75925088
-            Min Value: -0.922850013
+            Max Value: 2.4
+            Min Value: 0.0
             Value: false
           Axis: Z
           Channel Name: intensity
@@ -169,24 +149,24 @@ Visualization Manager:
           Color: 187; 187; 187
           Color Transformer: AxisColor
           Decay Time: 0
-          Enabled: false
+          Enabled: true
           Invert Rainbow: false
           Max Color: 255; 255; 255
           Max Intensity: 1
           Min Color: 0; 0; 0
-          Min Intensity: 0.30000037
+          Min Intensity: 0.3
           Name: real_map
           Position Transformer: XYZ
-          Queue Size: 10
-          Selectable: true
+          Queue Size: 5
+          Selectable: false
           Size (Pixels): 3
           Size (m): 0.05
-          Style: Boxes
+          Style: Flat Squares
           Topic: /grid_map/occupancy
           Unreliable: false
           Use Fixed Frame: true
           Use rainbow: true
-          Value: false
+          Value: true
       Enabled: true
       Name: Mapping
     - Class: rviz/Group
@@ -218,7 +198,7 @@ Visualization Manager:
     Background Color: 255; 253; 224
     Default Light: true
     Fixed Frame: world
-    Frame Rate: 30
+    Frame Rate: 15
   Name: root
   Tools:
     - Class: rviz/Interact
@@ -279,18 +259,10 @@ Visualization Manager:
         Yaw: 3.14159
 Window Geometry:
   Displays:
-    collapsed: true
+    collapsed: false
   Height: 900
-  Hide Left Dock: true
-  Hide Right Dock: false
-  Selection:
-    collapsed: false
-  Time:
-    collapsed: false
-  Tool Properties:
-    collapsed: false
-  Views:
-    collapsed: true
+  Hide Left Dock: false
+  Hide Right Dock: true
   Width: 1200
   X: 120
   Y: 80
