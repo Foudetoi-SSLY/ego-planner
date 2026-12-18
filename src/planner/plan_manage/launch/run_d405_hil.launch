@@ -14,10 +14,10 @@
   <arg name="launch_camera" default="false"/>
   <arg name="launch_rviz"   default="true"/>
 
-  <!-- 紧凑室内/桌面建图空间（12m x 12m x 3m @ 0.05m 分辨率，约 52MB 内存） -->
-  <arg name="map_size_x" value="12.0"/>
-  <arg name="map_size_y" value="12.0"/>
-  <arg name="map_size_z" value="3.0"/>
+  <!-- 动捕场地静态地图范围：长 9m (X) × 宽 6m (Y) × 高 3m (Z)，0.05m 分辨率约 19MB 内存 -->
+  <arg name="map_size_x" default="9.0"/>
+  <arg name="map_size_y" default="6.0"/>
+  <arg name="map_size_z" default="3.0"/>
 
   <!-- 仿真无人机初始悬停位姿（z=1.0 远离地面边界，便于在桌面测试 D405 正前方建图） -->
   <arg name="init_x" default="0.0"/>
@@ -133,6 +133,8 @@
     <arg name="init_z" value="$(arg init_z)"/>
   </include>
 
-  <!-- RViz 可视化 -->
-  <include if="$(arg launch_rviz)" file="$(find ego_planner)/launch/rviz.launch"/>
+  <!-- RViz 可视化（使用近距联调视角与 0.5m 网格配置） -->
+  <include if="$(arg launch_rviz)" file="$(find ego_planner)/launch/rviz.launch">
+    <arg name="rviz_config" value="$(find ego_planner)/launch/d405_hil.rviz"/>
+  </include>
 </launch>

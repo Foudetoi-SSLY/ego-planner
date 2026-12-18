@@ -8,7 +8,7 @@
 
 - **最终真机技术路线**：
   - **深度感知**：Intel RealSense **D435i**
-  - **位姿 / 里程计定位**：**动捕系统（Motion Capture）**
+  - **位姿 / 里程计定位**：**动捕系统（Motion Capture）**，场地静态范围 **长 9 m (X) × 宽 6 m (Y) × 高 3 m (Z)**（保持静态 `GridMap` 边界，不引入额外动态滑窗复杂度）
   - **飞控与控制执行**：**PX4 + MAVROS**
 - **当前过渡阶段（Step 1：桌面半实物深度替换）**：
   - 使用 **Intel RealSense D405** 替换原 `mockamap + pcl_render_node` 仿真深度输入；
